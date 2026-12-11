@@ -54,10 +54,17 @@ export function usePolygonData(params: {
         ]);
         if (!active) return;
         setAgro(agroData);
-        if (soilData && !soilData.texture) {
-          soilData.texture = soilTexture(soilData.sand, soilData.silt, soilData.clay);
-        }
-        setSoil(soilData);
+        // copy before enriching — the object is shared with the API cache
+        setSoil(
+          soilData
+            ? {
+                ...soilData,
+                texture:
+                  soilData.texture ??
+                  soilTexture(soilData.sand, soilData.silt, soilData.clay),
+              }
+            : null
+        );
         setWeather(weatherData);
 
         const temps: number[] = weatherData?.hourly?.temperature_2m || [];
@@ -68,7 +75,13 @@ export function usePolygonData(params: {
           farmId,
           latitude,
           longitude,
-          waterAvailability: soilData?.texture?.includes("sand") ? "low" : "medium",
+          waterAvailability: (
+            soilData?.texture ??
+            soilTexture(soilData?.sand, soilData?.silt, soilData?.clay) ??
+            ""
+          ).includes("sand")
+            ? "low"
+            : "medium",
           history: [],
           maxCostIndex: 3,
           maxAmount: maxAmount ?? null,

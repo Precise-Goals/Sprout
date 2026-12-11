@@ -1,3 +1,5 @@
+import { cached } from "@/lib/apiCache";
+
 export type CropRecommendation = {
   key: string;
   crop: string;
@@ -19,10 +21,7 @@ export async function fetchCropRecommendations(params: {
   avgTemp?: number;
   waterAvailability?: "low" | "medium" | "high";
 }) {
-  const res = await fetch("/api/crops", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
+  const body = JSON.stringify({
       farmId: params.farmId,
       location: { latitude: params.latitude, longitude: params.longitude },
       region: params.regionLabel || undefined,
@@ -32,11 +31,21 @@ export async function fetchCropRecommendations(params: {
         range: params.affordableRange ?? undefined,
       },
       language: params.language || "en",
-      avgTemp: params.avgTemp,
+      avgTemp: params.avgTemp != null ? Math.round(params.avgTemp) : undefined,
       waterAvailability: params.waterAvailability,
-    }),
-  });
-  if (!res.ok) throw new Error("Failed to fetch crop recommendations");
-  const json = await res.json();
+    });
+  const json = await cached(
+    `cropRecs:${body}`,
+    async () => {
+      const res = await fetch("/api/crops", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body,
+      });
+      if (!res.ok) throw new Error("Failed to fetch crop recommendations");
+      return res.json();
+    },
+    30 * 60 * 1000
+  );
   return (json?.recommendations || []) as CropRecommendation[];
 }

@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Coins, Droplets, Languages, SlidersHorizontal, Sprout, Trophy } from "lucide-react";
 import AuthGate from "@components/AuthGate";
 import CropCycleCard from "@components/CropCycleCard";
@@ -58,7 +58,14 @@ function Crops() {
     return t.length ? Math.round((t.reduce((a, b) => a + b, 0) / t.length) * 10) / 10 : undefined;
   }, [weather]);
 
-  const budgetNum = budget.trim() === "" ? null : Math.max(0, Number(budget));
+  // wait until typing pauses before asking for new recommendations
+  const [debouncedBudget, setDebouncedBudget] = useState(budget);
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedBudget(budget), 400);
+    return () => clearTimeout(t);
+  }, [budget]);
+  const budgetNum =
+    debouncedBudget.trim() === "" ? null : Math.max(0, Number(debouncedBudget));
 
   const { data: crops, loading, error } = useCrops({
     farmId,

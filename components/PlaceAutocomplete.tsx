@@ -2,6 +2,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Loader2, LocateFixed, MapPin, Search, X } from "lucide-react";
 import { useFarm } from "@/contexts/FarmContext";
+import { cached } from "@/lib/apiCache";
 
 export type PlaceSuggestion = {
   label: string;
@@ -78,12 +79,18 @@ export default function PlaceAutocomplete({
       setLoading(true);
       setError(null);
       try {
-        const res = await fetch(
-          `https://api.maptiler.com/geocoding/${encodeURIComponent(q)}.json?key=${KEY}&language=${lang}&limit=6`,
-          { signal: ctrl.signal }
+        const json = await cached(
+          `geocode:${lang}:${q.toLowerCase()}`,
+          async () => {
+            const res = await fetch(
+              `https://api.maptiler.com/geocoding/${encodeURIComponent(q)}.json?key=${KEY}&language=${lang}&limit=6`,
+              { signal: ctrl.signal }
+            );
+            if (!res.ok) throw new Error(String(res.status));
+            return res.json();
+          },
+          24 * 60 * 60 * 1000
         );
-        if (!res.ok) throw new Error(String(res.status));
-        const json = await res.json();
         const feats: Feature[] = Array.isArray(json?.features) ? json.features : [];
         setSuggestions(
           feats

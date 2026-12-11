@@ -8,6 +8,7 @@ import {
   useState,
 } from "react";
 import { useRouter } from "next/navigation";
+import { clearApiCache } from "@/lib/apiCache";
 
 export type AuthUser = {
   email: string;
@@ -143,6 +144,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       localStorage.removeItem(TOKEN_KEY);
       localStorage.removeItem(USER_KEY);
       sessionStorage.clear();
+      clearApiCache(); // also drop the in-memory copies
     } catch {}
     setUser(null);
     router.push("/");
