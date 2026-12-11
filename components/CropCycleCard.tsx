@@ -1,5 +1,8 @@
 "use client";
 import { useMemo } from "react";
+import { CalendarRange } from "lucide-react";
+import Tile, { TileLabel } from "@components/ui/Tile";
+import Botanical from "@components/ui/Botanical";
 
 type WeatherData = {
   hourly?: { time?: string[]; temperature_2m?: number[] };
@@ -108,73 +111,68 @@ export default function CropCycleCard({
   const end = useMemo(() => addDays(start, days), [start, days]);
   const ticks = useMemo(() => buildCalendarTicks(start, end), [start, end]);
 
-  const rangePercent = 100; // full width
+  const today = Date.now();
+  const progress = Math.min(
+    100,
+    Math.max(0, ((today - start.getTime()) / (end.getTime() - start.getTime())) * 100)
+  );
+  const phases = [
+    { label: "Plant", date: start, at: 0 },
+    { label: "Establish", date: addDays(start, Math.round(days * 0.2)), at: 20 },
+    { label: "Mid-season", date: addDays(start, Math.round(days / 2)), at: 50 },
+    { label: "Ripen", date: addDays(start, Math.round(days * 0.85)), at: 85 },
+    { label: "Harvest", date: end, at: 100 },
+  ];
 
   return (
-    <div
-      className={`rounded-lg border border-gray-200 bg-white p-4 shadow-sm ${
-        className || ""
-      }`}
-    >
-      <div className="flex items-start justify-between gap-2">
+    <Tile tone="ink" className={className} i={10} aria-label={`${crop} crop cycle`}>
+      <Botanical variant="wheat" size={260} className="-right-8 -top-10 text-sprout !opacity-15" />
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h3 className="text-base font-semibold text-gray-900">
-            {crop} cycle
-          </h3>
-          <p className="text-sm text-gray-600">
-            {format(start)} → {format(end)} • ~{days} days
-          </p>
+          <TileLabel icon={CalendarRange}>Crop cycle · if planted today</TileLabel>
+          <h2 className="display mt-3 text-4xl lg:text-5xl">
+            {crop}, <em>~{days} days</em>
+          </h2>
         </div>
-        <div className="text-right text-xs text-gray-500">
-          {avgTemp != null ? (
-            <span>Avg temp {avgTemp.toFixed(1)}°C</span>
-          ) : (
-            <span>Temp unavailable</span>
-          )}
-          {soil?.ph != null && <div>pH {soil.ph}</div>}
-        </div>
+        <dl className="flex flex-wrap gap-x-8 gap-y-2 text-sm">
+          <div>
+            <dt className="muted">Avg temp</dt>
+            <dd className="font-semibold">{avgTemp != null ? `${avgTemp.toFixed(1)} °C` : "—"}</dd>
+          </div>
+          <div>
+            <dt className="muted">Soil pH</dt>
+            <dd className="font-semibold">{soil?.ph ?? "—"}</dd>
+          </div>
+          <div>
+            <dt className="muted">Harvest</dt>
+            <dd className="font-semibold">{format(end)}</dd>
+          </div>
+        </dl>
       </div>
 
-      <div className="mt-4">
-        <div className="relative h-3 w-full overflow-hidden rounded-full bg-gray-100">
-          <div
-            className="absolute left-0 top-0 h-full bg-gradient-to-r from-green-400 via-emerald-500 to-green-600"
-            style={{ width: `${rangePercent}%` }}
-          />
+      <div className="relative mt-10 mb-2">
+        <div className="h-2 rounded-full bg-white/15">
+          <div className="h-full rounded-full bg-sprout" style={{ width: `${Math.max(progress, 1.5)}%` }} />
         </div>
-        <div className="relative mt-3 h-6">
-          <div className="absolute -top-2 text-xs text-gray-700">
-            {format(start)}
-          </div>
-          <div className="absolute right-0 -top-2 text-xs text-gray-700">
-            {format(end)}
-          </div>
-          {ticks.map((t, i) => (
-            <div
-              key={i}
-              className="absolute -top-1 text-[10px] text-gray-500"
-              style={{ left: t.left }}
-            >
-              |<div className="mt-1">{t.label}</div>
-            </div>
-          ))}
-        </div>
+        {ticks.map((t, idx) => (
+          <span
+            key={idx}
+            aria-hidden
+            className="absolute -top-6 -translate-x-1/2 text-[11px] uppercase tracking-wider opacity-50"
+            style={{ left: t.left }}
+          >
+            {t.label}
+          </span>
+        ))}
       </div>
-
-      <div className="mt-4 grid grid-cols-3 gap-2 text-xs text-gray-700">
-        <div className="rounded-md border border-gray-200 p-2">
-          <div className="font-medium">Planting</div>
-          <div>{format(start)}</div>
-        </div>
-        <div className="rounded-md border border-gray-200 p-2">
-          <div className="font-medium">Mid-season</div>
-          <div>{format(addDays(start, Math.round(days / 2)))}</div>
-        </div>
-        <div className="rounded-md border border-gray-200 p-2">
-          <div className="font-medium">Harvest</div>
-          <div>{format(end)}</div>
-        </div>
-      </div>
-    </div>
+      <ol className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-5">
+        {phases.map((p) => (
+          <li key={p.label} className="rounded-[18px] border border-white/15 p-3">
+            <div className="eyebrow muted">{p.label}</div>
+            <div className="mt-1 font-semibold">{format(p.date)}</div>
+          </li>
+        ))}
+      </ol>
+    </Tile>
   );
 }

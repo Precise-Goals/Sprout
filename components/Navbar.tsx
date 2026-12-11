@@ -1,99 +1,118 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import {
+  Droplets,
+  House,
+  LayoutGrid,
+  LogIn,
+  LogOut,
+  Menu,
+  MessageCircle,
+  Mic,
+  Sprout,
+  X,
+} from "lucide-react";
 import { useAuth } from "@hooks/useAuth";
 
-type NavItem = { href: string; label: string };
-
-const NAV_ITEMS: NavItem[] = [
-  { href: "/", label: "Home" },
-  { href: "/dashboard", label: "Dashboard" },
-  { href: "/agro", label: "Agro Monitoring" },
-  { href: "/chat", label: "Chat" },
-  { href: "/voice", label: "Voice Assistant" },
-];
+const NAV_ITEMS = [
+  { href: "/", label: "Home", icon: House },
+  { href: "/dashboard", label: "Dashboard", icon: LayoutGrid },
+  { href: "/crops", label: "Crops", icon: Sprout },
+  { href: "/irrigation", label: "Irrigation", icon: Droplets },
+  { href: "/chat", label: "Chat", icon: MessageCircle },
+  { href: "/voice", label: "Voice", icon: Mic },
+] as const;
 
 export default function Navbar() {
   const pathname = usePathname();
-  const { isAuthenticated, user, logout } = useAuth();
+  const { isAuthenticated, logout } = useAuth();
+  const [open, setOpen] = useState(false);
+  const menuBtnRef = useRef<HTMLButtonElement>(null);
+
+  // close the sheet on navigation
+  useEffect(() => setOpen(false), [pathname]);
+
+  // Escape closes and returns focus to the trigger
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setOpen(false);
+        menuBtnRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
 
   const isActive = (href: string) =>
     href === "/" ? pathname === "/" : pathname.startsWith(href);
 
+  const links = NAV_ITEMS.map(({ href, label, icon: Icon }) => (
+    <Link
+      key={href}
+      href={href}
+      className="nav__link"
+      aria-current={isActive(href) ? "page" : undefined}
+    >
+      <Icon size={18} strokeWidth={1.75} aria-hidden />
+      {label}
+    </Link>
+  ));
+
   return (
-    <nav className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border bg-white p-3 shadow-sm">
-      <Link
-        href="/"
-        className="text-sm font-semibold tracking-tight hover:opacity-90"
-      >
-        Sprout
-      </Link>
-      <button
-        className="block rounded border px-2 py-1 text-sm md:hidden"
-        onClick={() => {
-          const el = document.getElementById("sprout-nav-links");
-          if (el) el.classList.toggle("hidden");
-          const expanded =
-            document
-              .getElementById("sprout-nav-toggle")
-              ?.getAttribute("aria-expanded") === "true";
-          document
-            .getElementById("sprout-nav-toggle")
-            ?.setAttribute("aria-expanded", (!expanded).toString());
-        }}
-        aria-label="Toggle navigation"
-        id="sprout-nav-toggle"
-        aria-expanded="false"
-      >
-        Menu
-      </button>
-      <div
-        id="sprout-nav-links"
-        className="hidden w-full items-center gap-2 md:flex md:w-auto"
-      >
-        <div className="flex w-full flex-col gap-2 md:w-auto md:flex-row">
-          {NAV_ITEMS.map((item) => (
-            <Link
-              key={item.href}
-              href={item.href}
-              className={`rounded px-3 py-1 text-sm transition-colors ${
-                isActive(item.href)
-                  ? "bg-emerald-600 text-white"
-                  : "border hover:bg-gray-50"
-              }`}
-              aria-current={isActive(item.href) ? "page" : undefined}
-              onClick={() => {
-                const el = document.getElementById("sprout-nav-links");
-                if (el && window.innerWidth < 768) el.classList.add("hidden");
-              }}
-            >
-              {item.label}
-            </Link>
-          ))}
-        </div>
-        <div className="ml-auto flex items-center gap-2">
-          {isAuthenticated ? (
-            <>
-              <span className="hidden text-xs text-gray-600 md:inline">
-                {user?.email || "Signed in"}
-              </span>
-              <button
-                className="rounded border px-3 py-1 text-sm hover:bg-gray-50"
-                onClick={() => logout()}
-              >
-                Sign out
-              </button>
-            </>
+    <header className="nav">
+      <nav className="nav__bar" aria-label="Main">
+        <Link href="/" className="nav__brand" aria-label="Sprout home">
+          <span className="grid h-9 w-9 place-items-center rounded-full bg-sprout text-ink">
+            <Sprout size={20} strokeWidth={2} aria-hidden />
+          </span>
+          Sprout
+        </Link>
+
+        <div className="nav__links">{links}</div>
+
+        {isAuthenticated ? (
+          <button
+            type="button"
+            className="icon-btn"
+            onClick={logout}
+            aria-label="Sign out"
+            title="Sign out"
+          >
+            <LogOut size={18} strokeWidth={1.75} aria-hidden />
+          </button>
+        ) : (
+          <Link href="/#sign-in" className="btn btn--sprout !min-h-[40px] !px-4">
+            <LogIn size={16} strokeWidth={2} aria-hidden />
+            Sign in
+          </Link>
+        )}
+
+        <button
+          ref={menuBtnRef}
+          type="button"
+          className="icon-btn nav__menu-btn"
+          aria-expanded={open}
+          aria-controls="nav-sheet"
+          aria-label={open ? "Close menu" : "Open menu"}
+          onClick={() => setOpen((o) => !o)}
+        >
+          {open ? (
+            <X size={18} strokeWidth={1.75} aria-hidden />
           ) : (
-            <Link
-              href="/"
-              className="rounded bg-emerald-600 px-3 py-1 text-sm font-medium text-white hover:bg-emerald-700"
-            >
-              Sign in
-            </Link>
+            <Menu size={18} strokeWidth={1.75} aria-hidden />
           )}
+        </button>
+      </nav>
+
+      {open && (
+        <div id="nav-sheet" className="nav__sheet lg:hidden">
+          {links}
         </div>
-      </div>
-    </nav>
+      )}
+    </header>
   );
 }

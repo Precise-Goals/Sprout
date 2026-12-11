@@ -20,7 +20,7 @@ export async function GET(req: Request) {
       latitude
     )}&longitude=${encodeURIComponent(
       longitude
-    )}&hourly=temperature_2m,precipitation`;
+    )}&hourly=temperature_2m,precipitation&current=temperature_2m,precipitation,relative_humidity_2m,wind_speed_10m&forecast_days=3&timezone=auto`;
 
     const res = await fetch(url, { next: { revalidate: 600 } });
     if (!res.ok) {
@@ -36,6 +36,7 @@ export async function GET(req: Request) {
       latitude: Number(latitude),
       longitude: Number(longitude),
       fetchedAt: new Date().toISOString(),
+      current: json?.current ?? null,
       hourly: {
         time: json?.hourly?.time ?? [],
         temperature_2m: json?.hourly?.temperature_2m ?? [],
@@ -44,7 +45,13 @@ export async function GET(req: Request) {
       provider: "open-meteo",
     };
 
+    // Persisting is best-effort: a Firestore rules/permission error
+    // must not break the response the user is waiting for.
+    try {
     await setDoc(doc(db, "weatherData", farmId), data, { merge: true });
+    } catch (e) {
+      console.warn("Firestore write skipped", e);
+    }
 
     return NextResponse.json(data);
   } catch (e) {

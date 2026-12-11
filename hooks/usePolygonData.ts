@@ -7,14 +7,26 @@ import {
   fetchWeather,
   fetchCropRecs,
 } from "@/services/agroMonitoring";
+import { soilTexture } from "@/lib/soil";
 
 export function usePolygonData(params: {
   farmId: string;
   latitude?: number;
   longitude?: number;
   enabled?: boolean;
+  maxAmount?: number | null;
+  affordableRange?: [number, number] | null;
+  language?: string;
 }) {
-  const { farmId, latitude, longitude, enabled = true } = params;
+  const {
+    farmId,
+    latitude,
+    longitude,
+    enabled = true,
+    maxAmount,
+    affordableRange,
+    language,
+  } = params;
   const [agro, setAgro] = useState<any>(null);
   const [soil, setSoil] = useState<any>(null);
   const [weather, setWeather] = useState<any>(null);
@@ -25,7 +37,7 @@ export function usePolygonData(params: {
   const polygon = useMemo(() => {
     if (latitude == null || longitude == null)
       return [] as Array<{ latitude: number; longitude: number }>;
-    return createCirclePolygon({ latitude, longitude }, 1000, 48);
+    return createCirclePolygon({ latitude, longitude }, 500, 48);
   }, [latitude, longitude]);
 
   useEffect(() => {
@@ -42,6 +54,9 @@ export function usePolygonData(params: {
         ]);
         if (!active) return;
         setAgro(agroData);
+        if (soilData && !soilData.texture) {
+          soilData.texture = soilTexture(soilData.sand, soilData.silt, soilData.clay);
+        }
         setSoil(soilData);
         setWeather(weatherData);
 
@@ -53,9 +68,12 @@ export function usePolygonData(params: {
           farmId,
           latitude,
           longitude,
-          waterAvailability: soilData?.texture === "sand" ? "low" : "medium",
+          waterAvailability: soilData?.texture?.includes("sand") ? "low" : "medium",
           history: [],
           maxCostIndex: 3,
+          maxAmount: maxAmount ?? null,
+          affordableRange: affordableRange ?? null,
+          language: language || "en",
           avgTemp,
         }).catch(() => ({ recommendations: [] }));
         if (!active) return;
@@ -70,7 +88,21 @@ export function usePolygonData(params: {
     return () => {
       active = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled, farmId, latitude, longitude]);
 
-  return { polygon, agro, soil, weather, crops, loading, error } as const;
+  const serverPolygon =
+    (agro?.polygon as Array<{ latitude: number; longitude: number }> | null) ||
+    null;
+  const effectivePolygon = serverPolygon?.length ? serverPolygon : polygon;
+
+  return {
+    polygon: effectivePolygon,
+    agro,
+    soil,
+    weather,
+    crops,
+    loading,
+    error,
+  } as const;
 }

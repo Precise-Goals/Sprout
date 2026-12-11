@@ -1,3 +1,34 @@
+# Sprout
+
+Data-driven crop and irrigation planning for farmers: a satellite field monitor, crop recommender, irrigation planner, AI chat and voice assistant, plus a WhatsApp bot. All of it is one Next.js app.
+
+## Run locally
+
+```bash
+bun install
+bun dev        # http://localhost:3000
+```
+
+Demo login: `test@admin.com` / `testadmin`, or use **Explore with the demo farm** on the home page.
+
+## Environment variables
+
+Set these in `.env.local` locally and in **Vercel → Project → Settings → Environment Variables** for deploys.
+
+| Variable | Used by | Notes |
+| --- | --- | --- |
+| `NEXT_PUBLIC_FIREBASE_*` (API_KEY, AUTH_DOMAIN, PROJECT_ID, STORAGE_BUCKET, MESSAGING_SENDER_ID, APP_ID, MEASUREMENT_ID) | auth, Firestore | Firebase web config |
+| `GEMINI_API_KEY` | `/api/chat`, `/api/whatsapp` | **Server-only.** Never prefix with `NEXT_PUBLIC_` |
+| `AGRO_API_KEY` | `/api/agro` | AgroMonitoring (soil moisture, NDVI) |
+| `NEXT_PUBLIC_MAPTILER_KEY` | place search, satellite tiles | Falls back to Esri imagery when missing |
+| `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID`, `VERIFY_TOKEN` | `/api/whatsapp` | WhatsApp Cloud API webhook |
+
+## Deploy (Vercel)
+
+Import the repo; Vercel detects Next.js automatically. No `vercel.json` or multi-service setup is needed, because the WhatsApp bot (formerly the separate `SproutAi/` service) now lives at `app/api/whatsapp`. Point the Meta webhook at `https://<your-domain>/api/whatsapp`.
+
+---
+
 # Structured Report: Sprout — Data-driven Crop & Irrigation Platform
 
 ---

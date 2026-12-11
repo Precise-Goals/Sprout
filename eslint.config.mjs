@@ -12,6 +12,10 @@ const compat = new FlatCompat({
 const eslintConfig = [
   ...compat.extends("next/core-web-vitals", "next/typescript"),
   {
+    // Leaflet is loaded from a CDN and several upstream APIs are untyped.
+    rules: { "@typescript-eslint/no-explicit-any": "warn" },
+  },
+  {
     ignores: [
       "node_modules/**",
       ".next/**",

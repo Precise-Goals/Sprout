@@ -60,6 +60,9 @@ export async function fetchCropRecs(params: {
   waterAvailability?: "low" | "medium" | "high";
   history?: Array<{ crop: string; year?: number }>;
   maxCostIndex?: number;
+  maxAmount?: number | null;
+  affordableRange?: [number, number] | null;
+  language?: string;
   avgTemp?: number;
 }) {
   const res = await fetch(CROPS_API, {
@@ -73,7 +76,12 @@ export async function fetchCropRecs(params: {
       },
       waterAvailability: params.waterAvailability,
       history: params.history || [],
-      affordability: { maxCostIndex: params.maxCostIndex ?? 3 },
+      affordability: {
+        maxCostIndex: params.maxCostIndex ?? 3,
+        maxAmount: params.maxAmount ?? undefined,
+        range: params.affordableRange ?? undefined,
+      },
+      language: params.language || "en",
       avgTemp: params.avgTemp,
     }),
   });
@@ -84,7 +92,7 @@ export async function fetchCropRecs(params: {
 // Utility to create a rough circle polygon (~1km radius) around a center
 export function createCirclePolygon(
   center: LatLng,
-  radiusMeters = 1000,
+  radiusMeters = 500,
   numPoints = 48
 ) {
   const R = 6371000; // Earth radius
@@ -113,7 +121,7 @@ export function createCirclePolygon(
 
 export function getFarmPolygon(
   center: LatLng,
-  radiusMeters = 1000,
+  radiusMeters = 500,
   numPoints = 48
 ): FarmPolygon {
   return createCirclePolygon(center, radiusMeters, numPoints);

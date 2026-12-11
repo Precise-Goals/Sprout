@@ -7,7 +7,31 @@ type Inputs = {
   location?: { latitude?: number; longitude?: number };
   waterAvailability?: "low" | "medium" | "high"; // seasonal irrigation capacity
   history?: Array<{ crop: string; year?: number }>;
-  affordability?: { maxCostIndex?: number };
+  affordability?: {
+    maxCostIndex?: number;
+    maxAmount?: number;
+    range?: [number, number];
+  };
+  areaSqM?: number;
+  language?: string;
+};
+
+// Rough input cost per hectare for each cost index (local currency units).
+const COST_PER_HA: Record<number, number> = { 1: 18000, 2: 30000, 3: 45000 };
+
+const NAMES: Record<string, Record<string, string>> = {
+  es: { corn: "Maíz", wheat: "Trigo", rice: "Arroz", soybean: "Soja", barley: "Cebada", sorghum: "Sorgo" },
+  fr: { corn: "Maïs", wheat: "Blé", rice: "Riz", soybean: "Soja", barley: "Orge", sorghum: "Sorgho" },
+  hi: { corn: "मक्का", wheat: "गेहूँ", rice: "धान", soybean: "सोयाबीन", barley: "जौ", sorghum: "ज्वार" },
+  sw: { corn: "Mahindi", wheat: "Ngano", rice: "Mchele", soybean: "Soya", barley: "Shayiri", sorghum: "Mtama" },
+};
+
+const WATER_NOTES: Record<string, Record<string, string>> = {
+  en: { low: "Drought tolerant", medium: "Moderate water", high: "Needs reliable irrigation" },
+  es: { low: "Tolerante a sequía", medium: "Agua moderada", high: "Necesita riego constante" },
+  fr: { low: "Tolérant à la sécheresse", medium: "Eau modérée", high: "Irrigation régulière requise" },
+  hi: { low: "सूखा सहनशील", medium: "मध्यम पानी", high: "नियमित सिंचाई आवश्यक" },
+  sw: { low: "Huvumilia ukame", medium: "Maji ya wastani", high: "Inahitaji umwagiliaji wa kuaminika" },
 };
 
 const CATALOG = [
@@ -67,10 +91,18 @@ function scoreCrop(input: Inputs, avgTemp?: number) {
     ?.find((h) => (h.year || 0) === lastYear)
     ?.crop?.toLowerCase();
   const maxCost = input.affordability?.maxCostIndex ?? 3;
+  const [rMin, rMax] = input.affordability?.range ?? [1, 3];
   const water = input.waterAvailability || "medium";
+  const hectares = (input.areaSqM ?? Math.PI * 500 * 500) / 10000;
+  const budget = input.affordability?.maxAmount;
+  const lang = input.language && NAMES[input.language] ? input.language : "en";
 
-  return CATALOG.filter((c) => c.costIndex <= maxCost)
-    .map((c) => {
+  return CATALOG.filter(
+    (c) => c.costIndex <= maxCost && c.costIndex >= rMin && c.costIndex <= rMax
+  )
+    .map((c) => ({ c, estimatedCost: Math.round(COST_PER_HA[c.costIndex] * hectares) }))
+    .filter(({ estimatedCost }) => !budget || estimatedCost <= budget)
+    .map(({ c, estimatedCost }) => {
       let score = 50;
       // Water suitability
       if (water === "low" && c.waterDemand === "low") score += 20;
@@ -95,15 +127,20 @@ function scoreCrop(input: Inputs, avgTemp?: number) {
         crop: c.crop,
         key: c.key,
         score: Math.max(0, Math.min(100, Math.round(score))),
+        estimatedCost,
         hints: {
           water: c.waterDemand,
           baseKc: c.baseKc,
           costIndex: c.costIndex,
         },
+        localized: {
+          name: lang === "en" ? c.crop : NAMES[lang][c.key] || c.crop,
+          notes: (WATER_NOTES[lang] || WATER_NOTES.en)[c.waterDemand],
+        },
       };
     })
     .sort((a, b) => b.score - a.score)
-    .slice(0, 5);
+    .slice(0, 6);
 }
 
 export async function POST(req: Request) {
@@ -116,6 +153,8 @@ export async function POST(req: Request) {
       history,
       affordability,
       avgTemp,
+      areaSqM,
+      language,
     } = body;
     if (!farmId) {
       return NextResponse.json(
@@ -125,7 +164,7 @@ export async function POST(req: Request) {
     }
 
     const recommendations = scoreCrop(
-      { farmId, location, waterAvailability, history, affordability },
+      { farmId, location, waterAvailability, history, affordability, areaSqM, language },
       avgTemp
     );
 
@@ -139,9 +178,15 @@ export async function POST(req: Request) {
       generatedAt: new Date().toISOString(),
     };
 
+    // Persisting is best-effort: a Firestore rules/permission error
+    // must not break the response the user is waiting for.
+    try {
     await setDoc(doc(db, "cropRecommendations", farmId), payload, {
       merge: true,
     });
+    } catch (e) {
+      console.warn("Firestore write skipped", e);
+    }
 
     return NextResponse.json(payload);
   } catch (e) {
