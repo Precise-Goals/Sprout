@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { askGemini } from "@/lib/gemini";
+import { askLLM } from "@/lib/llm";
 
 // WhatsApp Cloud API webhook (formerly the separate SproutAi service).
 // Configure the webhook URL in Meta as: https://<your-domain>/api/whatsapp
@@ -72,7 +72,7 @@ export async function POST(req: Request) {
     if (!from || !userText) return new Response("ok", { status: 200 });
 
     const context = lookupContext(userText);
-    const reply = await askGemini(
+    const reply = await askLLM(
       [{ role: "user", content: userText }],
       {
         system: `You are an expert agriculture assistant for smallholder farmers. Keep answers short, practical and actionable; use bullet points when helpful.${

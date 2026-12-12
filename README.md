@@ -18,7 +18,7 @@ Set these in `.env.local` locally and in **Vercel → Project → Settings → E
 | Variable | Used by | Notes |
 | --- | --- | --- |
 | `NEXT_PUBLIC_FIREBASE_*` (API_KEY, AUTH_DOMAIN, PROJECT_ID, STORAGE_BUCKET, MESSAGING_SENDER_ID, APP_ID, MEASUREMENT_ID) | auth, Firestore | Firebase web config |
-| `GEMINI_API_KEY` | `/api/chat`, `/api/whatsapp` | **Server-only.** Never prefix with `NEXT_PUBLIC_` |
+| `SARVAM_API` | `/api/chat`, `/api/whatsapp` | Sarvam AI key. **Server-only**, never prefix with `NEXT_PUBLIC_`. Optional `SARVAM_MODEL` (default `sarvam-105b-conversations`) |
 | `AGRO_API_KEY` | `/api/agro` | AgroMonitoring (soil moisture, NDVI) |
 | `NEXT_PUBLIC_MAPTILER_KEY` | place search, satellite tiles | Falls back to Esri imagery when missing |
 | `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_ID`, `VERIFY_TOKEN` | `/api/whatsapp` | WhatsApp Cloud API webhook |

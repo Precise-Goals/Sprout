@@ -1,11 +1,31 @@
 import { NextResponse } from "next/server";
-import { askGemini, type ChatTurn } from "@/lib/gemini";
+import { askLLM, LLMError, type ChatTurn } from "@/lib/llm";
 
 // Stateless chat endpoint. Threads are kept client-side (localStorage);
-// the Gemini key never leaves the server.
+// the Sarvam key never leaves the server.
 
 const MAX_TURNS = 20;
 const MAX_CHARS = 4000;
+
+// Chat bubbles render plain text: flatten common markdown the model may emit.
+function toPlainText(text: string) {
+  return text
+    .replace(/^#{1,6}\s+/gm, "")
+    .replace(/\*\*(.+?)\*\*/g, "$1")
+    .replace(/__(.+?)__/g, "$1")
+    .replace(/^\s*[*+]\s+/gm, "• ")
+    .replace(/^\s*-\s+/gm, "• ")
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
+const ERRORS: Record<LLMError["kind"], { status: number; message: string }> = {
+  not_configured: { status: 503, message: "The assistant isn't configured yet (missing SARVAM_API on the server)." },
+  auth: { status: 503, message: "The assistant's API key was rejected. Check SARVAM_API." },
+  rate_limit: { status: 429, message: "The assistant is busy right now. Wait a few seconds and send again." },
+  upstream: { status: 502, message: "The assistant couldn't answer just now. Try again in a moment." },
+};
 
 export async function POST(req: Request) {
   let body: { messages?: unknown; context?: unknown };
@@ -41,22 +61,16 @@ export async function POST(req: Request) {
       : "";
 
   try {
-    const reply = await askGemini(messages, {
+    const reply = await askLLM(messages, {
       system:
-        "You are Sprout, a friendly agriculture assistant for farmers. Give concise, practical advice on crops, soil, irrigation, pests and weather. Prefer short paragraphs and bullet points. Plain text only, no markdown headings. If unsure, say so and suggest a local agronomist." +
+        "You are Sprout, a friendly agriculture assistant for farmers. Give concise, practical advice on crops, soil, irrigation, pests and weather. Prefer short paragraphs and simple bullet points. Plain text only: no markdown, no headings, no bold. Answer in the language the farmer writes in. If unsure, say so and suggest a local agronomist." +
         farmContext,
     });
-    return NextResponse.json({ reply });
+    return NextResponse.json({ reply: toPlainText(reply) });
   } catch (e) {
     console.error("/api/chat", e);
-    const notConfigured = (e as Error)?.message?.includes("not configured");
-    return NextResponse.json(
-      {
-        error: notConfigured
-          ? "The assistant isn't configured yet (missing GEMINI_API_KEY)."
-          : "The assistant couldn't answer just now. Try again in a moment.",
-      },
-      { status: notConfigured ? 503 : 502 }
-    );
+    const kind = e instanceof LLMError ? e.kind : "upstream";
+    const { status, message } = ERRORS[kind];
+    return NextResponse.json({ error: message }, { status });
   }
 }
